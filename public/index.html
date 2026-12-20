@@ -1,88 +1,73 @@
 <!doctype html>
-<html lang="en">
+<html lang="th">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Battleship</title>
-  <link rel="stylesheet" href="/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>เกมเรือรบ</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.min.js","three/addons/":"/vendor/jsm/"}}</script>
+<link rel="modulepreload" href="/vendor/three.module.min.js">
+<link rel="modulepreload" href="/world.js">
 </head>
 <body data-screen="home">
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="lamp" aria-hidden="true"></div>
+<div id="app">
   <header>
-    <h1>⚓ <span data-i18n="title"></span></h1>
-    <div class="tools">
-      <button id="lang" type="button"></button>
-      <button id="mute" type="button"></button>
-    </div>
+    <h1 data-i18n="title"></h1>
+    <div class="tools"><button id="fx" class="token small" type="button"></button><button id="lang" class="token small" type="button"></button><button id="mute" class="token small" type="button"></button></div>
   </header>
-  <div id="conn" hidden data-i18n="reconnecting"></div>
+  <div id="conn" role="status" hidden data-i18n="reconnecting"></div>
   <div id="toast" role="status"></div>
 
-  <main>
-    <section id="home">
-      <form id="homeForm">
-        <h2 id="homeTitle"></h2>
-        <p class="muted" data-i18n="tagline"></p>
-        <label><span data-i18n="nickname"></span>
-          <input id="name" maxlength="16" required autocomplete="nickname">
-        </label>
-        <button class="primary" id="homeBtn"></button>
-      </form>
-    </section>
+  <section id="home">
+    <div class="slot stage"></div>
+    <form class="card" id="homeForm">
+      <h2 id="homeTitle"></h2>
+      <p data-i18n="tagline"></p>
+      <label><span data-i18n="nickname"></span><input id="name" maxlength="16" required autocomplete="nickname"></label>
+      <button class="token primary wide" id="homeBtn"></button>
+    </form>
+  </section>
 
-    <section id="waiting">
+  <section id="waiting">
+    <div class="slot stage"></div>
+    <div class="card">
       <h2 data-i18n="waitingTitle"></h2>
-      <p class="muted" data-i18n="shareHint"></p>
-      <input id="link" readonly>
-      <div class="row">
-        <button class="primary" id="copy" type="button"></button>
-        <button class="leave" type="button" data-i18n="leave"></button>
-      </div>
-    </section>
+      <p data-i18n="shareHint"></p>
+      <input id="link" readonly aria-label="link">
+      <div class="row"><button class="token primary grow" id="copy" type="button"></button><button class="token leave" type="button" data-i18n="leave"></button></div>
+    </div>
+  </section>
 
-    <section id="placing">
-      <h2 data-i18n="placeTitle"></h2>
-      <p class="muted" id="placeHint"></p>
-      <div id="pboard" class="board"></div>
+  <section id="placing">
+    <div class="slot board" id="pboard" tabindex="0" role="application"></div>
+    <div class="side">
+      <div class="card tight"><h2 data-i18n="placeTitle"></h2><p data-i18n="placeHint"></p></div>
       <div id="tray"></div>
-      <div class="row" id="placeBtns">
-        <button id="rotate" type="button"></button>
-        <button id="random" type="button" data-i18n="random"></button>
-        <button id="reset" type="button" data-i18n="reset"></button>
-        <button class="primary" id="ready" type="button" data-i18n="ready"></button>
+      <div id="placeBtns">
+        <button class="token" id="rotate" type="button"></button><button class="token" id="random" type="button" data-i18n="random"></button><button class="token" id="reset" type="button" data-i18n="reset"></button>
+        <button class="token primary" id="ready" type="button" data-i18n="ready"></button>
       </div>
-      <p id="placeStatus" class="status"></p>
-      <button class="leave" type="button" data-i18n="leave"></button>
-    </section>
+      <p id="placeStatus" class="felt" role="status" hidden></p>
+      <button class="token leave" type="button" data-i18n="leave"></button>
+    </div>
+  </section>
 
-    <section id="play">
-      <p id="turn" class="status"></p>
-      <div id="boards">
-        <div class="boardwrap target">
-          <h3 data-i18n="enemyWaters"></h3>
-          <div id="tboard" class="board"></div>
-          <div id="enemy"></div>
-        </div>
-        <div class="boardwrap own">
-          <h3 data-i18n="yourFleet"></h3>
-          <div id="oboard" class="board"></div>
-        </div>
-      </div>
-      <div id="over">
-        <h2 id="overTitle"></h2>
-        <p class="muted" id="overSub"></p>
-        <div class="row">
-          <button class="primary" id="rematch" type="button" data-i18n="rematch"></button>
-          <a class="btn" id="newRoom" href="/" data-i18n="newRoom"></a>
-        </div>
-      </div>
-      <button class="leave" id="leavePlay" type="button" data-i18n="leave"></button>
-    </section>
+  <section id="play">
+    <p id="turn" class="felt" role="status"></p>
+    <div class="over-head"><h2 id="overTitle"></h2><p id="overSub"></p></div>
+    <div class="wrap target"><h3><span data-i18n="enemyWaters"></span></h3><div class="slot board" id="tboard" tabindex="0" role="application"></div></div>
+    <div class="wrap own"><h3><span data-i18n="yourFleet"></span></h3><div class="slot board" id="oboard"></div></div>
+    <div class="info">
+      <div class="card tight" id="left"><h3 data-i18n="left"></h3><div id="enemy" role="img"></div></div>
+      <div class="acts"><button class="token primary" id="rematch" type="button" data-i18n="rematch"></button><button class="token leave" id="leavePlay" type="button"></button></div>
+    </div>
+  </section>
 
-    <section id="msg">
-      <h2 id="msgText"></h2>
-      <a class="btn primary" href="/" data-i18n="newRoom"></a>
-    </section>
-  </main>
-  <script type="module" src="/app.js"></script>
+  <section id="msg"><div class="slot stage"></div><div class="card"><h2 id="msgText"></h2><a class="token primary" href="/" data-i18n="newRoom"></a></div></section>
+</div>
+<script type="module" src="/app.js"></script>
 </body>
 </html>

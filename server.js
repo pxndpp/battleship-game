@@ -2,17 +2,20 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
+import { promisify } from 'node:util';
 import { randomInt, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { cellsOf, validateFleet, newGame, fire } from './public/game.js';
 
+const gzip = promisify(zlib.gzip);
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const PORT = process.env.PORT || 3000;
 const FORFEIT_MS = Number(process.env.FORFEIT_MS) || 5 * 60 * 1000;
 const IDLE_MS = 6 * 60 * 60 * 1000;
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
 
 const rooms = new Map();
 
@@ -24,12 +27,21 @@ const server = http.createServer((req, res) => {
   catch { res.writeHead(400).end(); return; } // malformed %-escape must not crash the server
   const full = path.normalize(path.join(PUBLIC, file));
   if (!full.startsWith(PUBLIC + path.sep)) { res.writeHead(403).end(); return; }
-  fs.readFile(full, (err, data) => {
-    if (err) { res.writeHead(404).end('Not found'); return; }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    res.end(data);
-  });
+  sendFile(req, res, full).catch(() => { if (!res.headersSent) res.writeHead(404).end('Not found'); });
 });
+
+// Every asset is text, so gzip all of it; the ETag makes repeat visits a 304.
+const zipped = new Map();
+async function sendFile(req, res, full) {
+  const st = await fs.promises.stat(full);
+  const etag = `W/"${st.size}-${st.mtimeMs}"`;
+  const headers = { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: etag, Vary: 'Accept-Encoding' };
+  if (req.headers['if-none-match'] === etag) return res.writeHead(304, headers).end();
+  if (!/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { const body = await fs.promises.readFile(full); return res.writeHead(200, headers).end(body); }
+  let hit = zipped.get(full);
+  if (hit?.etag !== etag) { hit = { etag, body: await gzip(await fs.promises.readFile(full)) }; zipped.set(full, hit); }
+  res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip' }).end(hit.body);
+}
 
 // ---------- Rooms ----------
 const newCode = () => {
